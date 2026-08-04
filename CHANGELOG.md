@@ -2,6 +2,11 @@
 
 All notable changes to this project are documented here.
 
+## [0.3.1] - 2026-08-04
+
+### Added
+- Local brand icons/logos (`custom_components/z906_api/brand/`) so the integration shows a logo in the Home Assistant UI without a `home-assistant/brands` submission (requires HA 2026.3.0+).
+
 ## [0.3.0] - 2026-07-06
 
 ### Changed
