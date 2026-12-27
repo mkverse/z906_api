@@ -29,7 +29,7 @@ SELECT_ENTITIES = [
     SelectSpec(
         name="Input Source",
         unique_id_suffix="input",
-        get_endpoint=Endpoints.INPUT_STATE,
+        state_key=Endpoints.INPUT_STATE,
         cast=int,
         options={
             "TRS 5.1": 1,

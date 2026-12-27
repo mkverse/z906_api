@@ -7,23 +7,22 @@ from homeassistant.components.switch import SwitchEntity
 from homeassistant.const import CONF_HOST
 
 from .base_entity import Command, EntitySpec, Z906Entity
-from .const import DOMAIN, Endpoints
+from .const import DOMAIN, AssumedState, Endpoints
 
 
 @dataclass(frozen=True)
 class SwitchSpec(EntitySpec):
-    """A toggleable entity: on/off command-builders, optionally optimistic."""
+    """A toggleable entity: on/off command-builders."""
 
     on: Callable[[], list[Command]]
     off: Callable[[], list[Command]]
-    optimistic: bool = False
 
 
 SWITCH_ENTITIES = [
     SwitchSpec(
         name="Power",
         unique_id_suffix="power",
-        get_endpoint=Endpoints.POWER_STATE,
+        state_key=Endpoints.POWER_STATE,
         cast=bool,
         on=lambda: [
             (Endpoints.POWER_ON, []),
@@ -35,11 +34,10 @@ SWITCH_ENTITIES = [
     SwitchSpec(
         name="Mute",
         unique_id_suffix="mute",
-        get_endpoint=None,
+        state_key=AssumedState.MUTE,
         cast=bool,
         on=lambda: [(Endpoints.MUTE_ON, [])],
         off=lambda: [(Endpoints.MUTE_OFF, [])],
-        optimistic=True,
     ),
 ]
 
@@ -57,22 +55,13 @@ class Z906Switch(Z906Entity, SwitchEntity):
     def __init__(self, coordinator, host, spec: SwitchSpec):
         super().__init__(coordinator, host, spec)
         self._spec: SwitchSpec = spec
-        if spec.optimistic:
-            self._attr_assumed_state = True
-            self._attr_is_on = None
 
     @property
     def is_on(self):
-        if self._spec.optimistic:
-            return self._attr_is_on
         return self._read()
 
     async def async_turn_on(self, **kwargs):
-        await self._send_and_settle(
-            self._spec.on(), optimistic_value=True if self._spec.optimistic else None
-        )
+        await self._send_and_settle(self._spec.on())
 
     async def async_turn_off(self, **kwargs):
-        await self._send_and_settle(
-            self._spec.off(), optimistic_value=False if self._spec.optimistic else None
-        )
+        await self._send_and_settle(self._spec.off())

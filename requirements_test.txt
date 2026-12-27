@@ -1,1 +1,4 @@
 pytest-homeassistant-custom-component==0.13.205
+# Not pinned by HA 2025.1; newer pycares (seen with 5.2.1) leaves a shutdown thread that
+# fails the hass fixture's cleanup check in tests/test_coordinator.py.
+pycares==4.5.0
