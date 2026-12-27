@@ -63,8 +63,9 @@ sets the host as the entry's `unique_id` (so the same host can't be added twice)
     concurrently) and Mute (`get_endpoint=None`, `optimistic=True`, so it renders via
     `_attr_assumed_state` instead of coordinator data). One `Z906Switch` class serves both.
   - `number.py` — `NumberSpec` (adds a `write(value) -> commands` builder). `VOLUME_ENTITIES` holds
-    Main/Subwoofer/Center/Rear; UI range is **0–100%**, backed by a 0–255 raw endpoint via
-    `_raw_to_percent`/`_percent_to_raw`. One `Z906Number` class serves all four, with a dynamic
+    Main/Subwoofer/Center/Rear; UI range is **0–43** (the device's
+    own volume levels), backed by a 0–255 raw endpoint via `_raw_to_level`/`_level_to_raw`. The
+    bridge rounds down in both directions, so writes round up and reads round to nearest. One `Z906Number` class serves all four, with a dynamic
     volume icon based on level.
   - `select.py` — `SelectSpec` (adds `options: dict[str, int]` and a `write` builder that appends
     the target input ID to `Endpoints.INPUT_STATE`'s path). One `Z906Select` class.

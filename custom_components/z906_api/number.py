@@ -1,28 +1,34 @@
 """Number platform: volume sliders, driven by a declarative spec table."""
 
+import math
 from dataclasses import dataclass
 from typing import Callable
 
 from homeassistant.components.number import NumberEntity
-from homeassistant.const import CONF_HOST, PERCENTAGE
+from homeassistant.const import CONF_HOST
 
 from .base_entity import Command, EntitySpec, Z906Entity
 from .const import DOMAIN, Endpoints
 
 RAW_MAX_VALUE = 255
+# The Z906 has volume levels 0-43. The bridge converts to and from 0-255 with
+# integer division, rounding down both ways.
+MAX_LEVEL = 43
 
 
-def _raw_to_percent(value: int) -> int:
-    return round(value / RAW_MAX_VALUE * 100)
+def _raw_to_level(value: int) -> int:
+    # Round to nearest to undo the bridge rounding down on read.
+    return round(value * MAX_LEVEL / RAW_MAX_VALUE)
 
 
-def _percent_to_raw(percent: float) -> int:
-    return max(0, min(RAW_MAX_VALUE, round(percent / 100 * RAW_MAX_VALUE)))
+def _level_to_raw(level: float) -> int:
+    # Round up so that the bridge rounding down on write lands on this level.
+    return max(0, min(RAW_MAX_VALUE, math.ceil(level * RAW_MAX_VALUE / MAX_LEVEL)))
 
 
 @dataclass(frozen=True)
 class NumberSpec(EntitySpec):
-    """A 0-100% slider backed by a 0-255 raw endpoint."""
+    """A 0-43 device level slider backed by a 0-255 raw endpoint."""
 
     write: Callable[[float], list[Command]]
 
@@ -34,8 +40,8 @@ def _volume_spec(
         name=name,
         unique_id_suffix=unique_id_suffix,
         get_endpoint=get_endpoint,
-        cast=lambda v: _raw_to_percent(int(v)),
-        write=lambda value: [(set_endpoint, [("value", _percent_to_raw(value))])],
+        cast=lambda v: _raw_to_level(int(v)),
+        write=lambda value: [(set_endpoint, [("value", _level_to_raw(value))])],
     )
 
 
@@ -60,9 +66,8 @@ class Z906Number(Z906Entity, NumberEntity):
     """A volume slider for the Logitech Z906, driven by NumberSpec."""
 
     _attr_native_min_value = 0
-    _attr_native_max_value = 100
+    _attr_native_max_value = MAX_LEVEL
     _attr_native_step = 1
-    _attr_native_unit_of_measurement = PERCENTAGE
     _attr_mode = "slider"
 
     def __init__(self, coordinator, host, spec: NumberSpec):
@@ -77,9 +82,9 @@ class Z906Number(Z906Entity, NumberEntity):
     def icon(self) -> str | None:
         """Icon of the entity."""
         value = self.native_value or 0
-        if value < 34:
+        if value < 15:
             return "mdi:volume-low"
-        elif value < 67:
+        elif value < 29:
             return "mdi:volume-medium"
         else:
             return "mdi:volume-high"
