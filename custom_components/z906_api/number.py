@@ -34,12 +34,12 @@ class NumberSpec(EntitySpec):
 
 
 def _volume_spec(
-    name: str, unique_id_suffix: str, get_endpoint: Endpoints, set_endpoint: Endpoints
+    name: str, unique_id_suffix: str, state_key: Endpoints, set_endpoint: Endpoints
 ) -> NumberSpec:
     return NumberSpec(
         name=name,
         unique_id_suffix=unique_id_suffix,
-        get_endpoint=get_endpoint,
+        state_key=state_key,
         cast=lambda v: _raw_to_level(int(v)),
         write=lambda value: [(set_endpoint, [("value", _level_to_raw(value))])],
     )

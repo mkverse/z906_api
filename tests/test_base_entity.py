@@ -6,7 +6,7 @@ from unittest.mock import AsyncMock
 import pytest
 
 from custom_components.z906_api.base_entity import EntitySpec, Z906Entity
-from custom_components.z906_api.const import Endpoints
+from custom_components.z906_api.const import AssumedState, Endpoints
 
 
 @pytest.fixture
@@ -20,11 +20,11 @@ def coordinator():
     )
 
 
-def _entity(coordinator, get_endpoint=Endpoints.POWER_STATE, cast=bool):
+def _entity(coordinator, state_key=Endpoints.POWER_STATE, cast=bool):
     spec = EntitySpec(
         name="Test Entity",
         unique_id_suffix="test",
-        get_endpoint=get_endpoint,
+        state_key=state_key,
         cast=cast,
     )
     return Z906Entity(coordinator, "192.0.2.1", spec)
@@ -42,10 +42,16 @@ def test_available_false_when_endpoint_missing(coordinator):
     assert entity.available is False
 
 
-def test_available_true_without_read_endpoint(coordinator):
-    coordinator.data = {}
-    entity = _entity(coordinator, get_endpoint=None)
+def test_unknown_assumed_value_is_available_with_unknown_state(coordinator):
+    coordinator.data = {AssumedState.MUTE: None}
+    entity = _entity(coordinator, state_key=AssumedState.MUTE)
     assert entity.available is True
+    assert entity._read() is None
+
+
+def test_assumed_state_flag_follows_the_state_key(coordinator):
+    assert _entity(coordinator, state_key=AssumedState.MUTE).assumed_state is True
+    assert _entity(coordinator, state_key=Endpoints.POWER_STATE).assumed_state is False
 
 
 def test_read_casts_the_endpoint_value(coordinator):
@@ -77,9 +83,8 @@ async def test_send_and_settle_warns_and_skips_refresh_on_any_failure(coordinato
     assert "command failed" in caplog.text
 
 
-async def test_send_and_settle_writes_optimistic_value_on_success(coordinator):
-    entity = _entity(coordinator)
-    entity.async_write_ha_state = lambda: None
-    await entity._send_and_settle([(Endpoints.MUTE_ON, [])], optimistic_value=True)
-    assert entity._attr_is_on is True
+async def test_send_and_settle_skips_refresh_for_assumed_key(coordinator):
+    entity = _entity(coordinator, state_key=AssumedState.MUTE)
+    await entity._send_and_settle([(Endpoints.MUTE_ON, [])])
+    coordinator.async_send.assert_awaited_once_with(Endpoints.MUTE_ON, [])
     coordinator.async_request_refresh.assert_not_awaited()

@@ -19,3 +19,12 @@ class Endpoints(StrEnum):
     VOLUME_SUBWOOFER_SET = "/volume/subwoofer/set"
     MUTE_ON = "/mute/on"
     MUTE_OFF = "/mute/off"
+
+
+class AssumedState(StrEnum):
+    """Snapshot keys for state the bridge cannot report.
+
+    Set only by a command effect (see coordinator.COMMAND_EFFECTS), never polled.
+    """
+
+    MUTE = "mute"

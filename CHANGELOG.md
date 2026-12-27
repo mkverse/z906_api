@@ -8,6 +8,7 @@ All notable changes to this project are documented here.
 - **Breaking:** volume entities (Main, Subwoofer, Center, Rear) now use the device's own levels, 0-43, instead of 0-100%. Update automations, scripts and dashboard cards that set or compare volume values.
 
 ### Fixed
+- The Mute switch now turns off when Power is switched on. Power-on also unmutes the speakers, but the Mute switch kept showing "on" until it was toggled. Mute's state is now kept by the integration and updated by any mute command, whichever switch sent it.
 - Volume no longer changes after being set (for example 50% reading back as 49%), which was caused by the bridge rounding down when converting between 0-255 and device levels.
 
 ## [0.3.1] - 2026-08-04

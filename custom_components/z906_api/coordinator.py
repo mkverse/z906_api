@@ -18,7 +18,7 @@ from homeassistant.core import HomeAssistant
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 
-from .const import DOMAIN, Endpoints
+from .const import DOMAIN, AssumedState, Endpoints
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -36,9 +36,17 @@ POLLED_ENDPOINTS = [
     Endpoints.TEMPERATURE,
 ]
 
+# What a successful command implies about state the bridge cannot report.
+# Applied to whichever entity sent the command, so e.g. power-on's MUTE_OFF
+# updates the mute switch too.
+COMMAND_EFFECTS: dict[str, tuple[AssumedState, Any]] = {
+    Endpoints.MUTE_ON: (AssumedState.MUTE, True),
+    Endpoints.MUTE_OFF: (AssumedState.MUTE, False),
+}
+
 
 class Z906Coordinator(DataUpdateCoordinator[dict[str, Any]]):
-    """Fetches all Z906 bridge state on a single schedule."""
+    """Owns the snapshot: polled values fetched on one schedule, plus assumed values."""
 
     def __init__(self, hass: HomeAssistant, host: str) -> None:
         super().__init__(
@@ -49,13 +57,29 @@ class Z906Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         )
         self.host = host
         self._session = async_get_clientsession(hass)
+        # Assumed values start unknown and are only ever set by a command effect.
+        self._assumed: dict[AssumedState, Any] = {key: None for key in AssumedState}
 
     async def async_send(self, endpoint: str, params=None):
         """Send a REST GET request to the bridge with error handling.
 
         Used for both polling and commands, so it stays the single I/O
         choke point. Returns the parsed JSON body, or None on any error.
+        On success, applies the command's effect (if any) to the snapshot.
         """
+        result = await self._request(endpoint, params)
+        if result is not None and endpoint in COMMAND_EFFECTS:
+            self._apply_effect(*COMMAND_EFFECTS[endpoint])
+        return result
+
+    def _apply_effect(self, key: AssumedState, value: Any) -> None:
+        """Record an assumed value and push it to entities without resetting the poll timer."""
+        self._assumed[key] = value
+        if self.data is not None:
+            self.data[key] = value
+        self.async_update_listeners()
+
+    async def _request(self, endpoint: str, params=None):
         params = params or []
         url = f"http://{self.host}{endpoint}"
         try:
@@ -80,7 +104,10 @@ class Z906Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         return None
 
     async def _async_update_data(self) -> dict[str, Any]:
-        """Poll every read endpoint concurrently and return value-by-endpoint."""
+        """Poll every read endpoint concurrently and return the snapshot.
+
+        Assumed values are merged in so a poll never resets them to unknown.
+        """
         results = await asyncio.gather(
             *(self.async_send(endpoint) for endpoint in POLLED_ENDPOINTS)
         )
@@ -89,4 +116,5 @@ class Z906Coordinator(DataUpdateCoordinator[dict[str, Any]]):
         for endpoint, result in zip(POLLED_ENDPOINTS, results):
             data[endpoint] = result["value"] if result and "value" in result else None
 
+        data.update(self._assumed)
         return data

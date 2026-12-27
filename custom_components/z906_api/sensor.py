@@ -22,7 +22,7 @@ SENSOR_ENTITIES = [
     SensorSpec(
         name="Temperature",
         unique_id_suffix="temperature",
-        get_endpoint=Endpoints.TEMPERATURE,
+        state_key=Endpoints.TEMPERATURE,
         cast=float,
     ),
 ]
