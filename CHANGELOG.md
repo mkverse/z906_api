@@ -4,6 +4,8 @@ All notable changes to this project are documented here.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-28
+
 ### Changed
 - **Breaking:** volume entities (Main, Subwoofer, Center, Rear) now use the device's own levels, 0-43, instead of 0-100%. Update automations, scripts and dashboard cards that set or compare volume values.
 
